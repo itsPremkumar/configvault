@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ConfigVault</title>
+<style>
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-hover: #21262d;
+  --border: #30363d;
+  --text: #c9d1d9;
+  --text-dim: #8b949e;
+  --accent: #58a6ff;
+  --success: #3fb950;
+  --warning: #d29922;
+  --danger: #f85149;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+.container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 20px; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+header h1 { font-size: 1.2rem; font-weight: 600; }
+header h1 span { color: var(--accent); }
+.status {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.85rem; color: var(--text-dim);
+}
+.status .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--success);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.tabs {
+  display: flex; gap: 4px; padding: 0 20px; margin-top: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  padding: 10px 20px; cursor: pointer; font-size: 0.9rem;
+  color: var(--text-dim); border-bottom: 2px solid transparent;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-content { padding: 20px; display: none; }
+.tab-content.active { display: block; }
+.toolbar {
+  display: flex; gap: 8px; margin-bottom: 16px;
+}
+.btn {
+  padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text);
+  cursor: pointer; font-size: 0.85rem;
+}
+.btn:hover { background: var(--surface-hover); }
+.btn-primary { background: var(--accent); color: #000; border-color: var(--accent); }
+.btn-primary:hover { background: #79c0ff; }
+.btn-danger { border-color: var(--danger); color: var(--danger); }
+.btn-danger:hover { background: rgba(248,81,73,0.1); }
+input, select, textarea {
+  padding: 8px 12px; border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg); color: var(--text);
+  font-size: 0.9rem;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--accent);
+}
+.search { flex: 1; max-width: 300px; }
+table {
+  width: 100%; border-collapse: collapse;
+}
+th, td {
+  padding: 12px; text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+th { color: var(--text-dim); font-weight: 500; }
+tr:hover td { background: var(--surface); }
+.tag {
+  padding: 2px 8px; border-radius: 12px; font-size: 0.75rem;
+  background: rgba(88,166,255,0.1); color: var(--accent);
+}
+.tag.secret { background: rgba(210,153,34,0.1); color: var(--warning); }
+.tag.deleted { background: rgba(248,81,73,0.1); color: var(--danger); }
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7); z-index: 100;
+  justify-content: center; align-items: center;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 24px; width: 480px;
+  max-width: 90vw;
+}
+.modal h3 { margin-bottom: 16px; }
+.form-group { margin-bottom: 12px; }
+.form-group label { display: block; margin-bottom: 4px; font-size: 0.85rem; color: var(--text-dim); }
+.form-group input, .form-group textarea { width: 100%; }
+.form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.audit-entry {
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+  font-size: 0.85rem; display: flex; gap: 12px;
+}
+.audit-entry .op { width: 60px; text-transform: uppercase; font-weight: 600; font-size: 0.7rem; padding: 2px 0; }
+.audit-entry .op.create { color: var(--success); }
+.audit-entry .op.update { color: var(--accent); }
+.audit-entry .op.delete { color: var(--danger); }
+.audit-entry .op.rollback { color: var(--warning); }
+.diff-line { font-family: monospace; font-size: 0.8rem; padding: 4px 8px; }
+.diff-old { background: rgba(248,81,73,0.1); }
+.diff-new { background: rgba(63,185,80,0.1); }
+.version-item {
+  padding: 8px 12px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 0.85rem;
+}
+.version-item:hover { background: var(--surface-hover); }
+#toast {
+  position: fixed; bottom: 20px; right: 20px;
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 12px 20px; border-radius: 8px;
+  display: none; z-index: 200;
+}
+#toast.show { display: block; }
+#toast.error { border-color: var(--danger); color: var(--danger); }
+#toast.success { border-color: var(--success); color: var(--success); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Config<span>Vault</span></h1>
+  <div class="status">
+    <span class="dot" id="status-dot"></span>
+    <span id="status-text">Connecting...</span>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-tab="configs">Configs</div>
+  <div class="tab" data-tab="audit">Audit Log</div>
+  <div class="tab" data-tab="replication">Replication</div>
+</div>
+
+<div id="tab-configs" class="tab-content active">
+  <div class="toolbar">
+    <input class="search" id="search" placeholder="Filter configs..." oninput="filterConfigs()">
+    <button class="btn btn-primary" onclick="showCreateModal()">+ New Config</button>
+  </div>
+  <table id="config-table">
+    <thead>
+      <tr>
+        <th>Path</th><th>Value</th><th>Level</th><th>Secret</th><th>Ver</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="config-rows"></tbody>
+  </table>
+</div>
+
+<div id="tab-audit" class="tab-content">
+  <h3 style="margin-bottom:16px">Audit Log</h3>
+  <div id="audit-entries"></div>
+</div>
+
+<div id="tab-replication" class="tab-content">
+  <h3 style="margin-bottom:16px">Replication Status</h3>
+  <div id="replication-regions"></div>
+  <h3 style="margin:20px 0 16px">Recent Events</h3>
+  <div id="replication-events"></div>
+</div>
+
+<!-- Create/Edit Modal -->
+<div class="modal-overlay" id="config-modal">
+  <div class="modal">
+    <h3 id="modal-title">Create Config</h3>
+    <div class="form-group">
+      <label>Path</label>
+      <input id="modal-path" placeholder="global:database_host">
+    </div>
+    <div class="form-group">
+      <label>Value</label>
+      <textarea id="modal-value" rows="3" placeholder="localhost:5432"></textarea>
+    </div>
+    <div class="form-group">
+      <label>
+        <input type="checkbox" id="modal-secret"> Secret (encrypted at rest)
+      </label>
+    </div>
+    <input type="hidden" id="modal-editing" value="">
+    <div class="form-actions">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveConfig()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Version History Modal -->
+<div class="modal-overlay" id="versions-modal">
+  <div class="modal">
+    <h3>Version History</h3>
+    <div id="versions-list" style="max-height:300px;overflow:auto"></div>
+    <div class="form-actions">
+      <button class="btn" onclick="closeVersionsModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Diff Modal -->
+<div class="modal-overlay" id="diff-modal">
+  <div class="modal">
+    <h3>Config Diff</h3>
+    <div id="diff-content" style="max-height:300px;overflow:auto;font-family:monospace;font-size:0.85rem;"></div>
+    <div class="form-actions">
+      <button class="btn" onclick="closeDiffModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API = '/api/v1';
+let allConfigs = [];
+let ws = null;
+
+// Tab navigation
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    if (tab.dataset.tab === 'audit') loadAudit();
+    if (tab.dataset.tab === 'replication') loadReplication();
+  };
+});
+
+// Config CRUD
+async function loadConfigs() {
+  try {
+    const res = await fetch(`${API}/configs`);
+    allConfigs = await res.json();
+    renderConfigs(allConfigs);
+    setStatus(true);
+  } catch (e) {
+    setStatus(false);
+    showToast('Failed to load configs', 'error');
+  }
+}
+
+function renderConfigs(configs) {
+  const tbody = document.getElementById('config-rows');
+  tbody.innerHTML = configs.map(c => `
+    <tr>
+      <td style="font-family:monospace">${c.path}</td>
+      <td>${c.is_secret ? '••••••••' : c.value}</td>
+      <td><span class="tag">${c.level}</span></td>
+      <td>${c.is_secret ? '<span class="tag secret">secret</span>' : ''}</td>
+      <td>v${c.version}</td>
+      <td>
+        <button class="btn" onclick="editConfig('${c.path.replace(/'/g, "\\'")}')">Edit</button>
+        <button class="btn" onclick="viewVersions('${c.path.replace(/'/g, "\\'")}')">History</button>
+        <button class="btn btn-danger" onclick="deleteConfig('${c.path.replace(/'/g, "\\'")}')">Del</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function filterConfigs() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const filtered = allConfigs.filter(c => c.path.toLowerCase().includes(q));
+  renderConfigs(filtered);
+}
+
+function showCreateModal() {
+  document.getElementById('modal-title').textContent = 'Create Config';
+  document.getElementById('modal-path').value = '';
+  document.getElementById('modal-value').value = '';
+  document.getElementById('modal-secret').checked = false;
+  document.getElementById('modal-editing').value = '';
+  document.getElementById('config-modal').classList.add('active');
+}
+
+function editConfig(path) {
+  const c = allConfigs.find(c => c.path === path);
+  if (!c) return;
+  document.getElementById('modal-title').textContent = 'Edit Config';
+  document.getElementById('modal-path').value = c.path;
+  document.getElementById('modal-path').readOnly = true;
+  document.getElementById('modal-value').value = c.is_secret ? '' : c.value;
+  document.getElementById('modal-secret').checked = c.is_secret;
+  document.getElementById('modal-editing').value = c.path;
+  document.getElementById('config-modal').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('config-modal').classList.remove('active');
+  document.getElementById('modal-path').readOnly = false;
+}
+
+async function saveConfig() {
+  const path = document.getElementById('modal-path').value.trim();
+  const value = document.getElementById('modal-value').value;
+  const isSecret = document.getElementById('modal-secret').checked;
+  const editing = document.getElementById('modal-editing').value;
+  
+  if (!path) { showToast('Path is required', 'error'); return; }
+  
+  try {
+    let res;
+    if (editing) {
+      res = await fetch(`${API}/configs/${encodeURIComponent(path)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value, user: 'web-ui' })
+      });
+    } else {
+      res = await fetch(`${API}/configs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path, value, is_secret: isSecret, user: 'web-ui' })
+      });
+    }
+    
+    if (res.ok) {
+      showToast(editing ? 'Config updated' : 'Config created', 'success');
+      closeModal();
+      loadConfigs();
+    } else {
+      const err = await res.json();
+      showToast(err.error || 'Failed to save', 'error');
+    }
+  } catch (e) {
+    showToast('Network error', 'error');
+  }
+}
+
+async function deleteConfig(path) {
+  if (!confirm(`Delete config ${path}?`)) return;
+  try {
+    const res = await fetch(`${API}/configs/${encodeURIComponent(path)}`, { method: 'DELETE' });
+    if (res.ok) { showToast('Config deleted', 'success'); loadConfigs(); }
+    else { showToast('Failed to delete', 'error'); }
+  } catch (e) { showToast('Network error', 'error'); }
+}
+
+async function viewVersions(path) {
+  try {
+    const res = await fetch(`${API}/configs/${encodeURIComponent(path)}/versions`);
+    const versions = await res.json();
+    const list = document.getElementById('versions-list');
+    list.innerHTML = versions.map(v => `
+      <div class="version-item">
+        <span>v${v.version} - ${v.operation} by ${v.saved_by}</span>
+        <span style="color:var(--text-dim)">${new Date(v.saved_at).toLocaleString()}</span>
+        <button class="btn" onclick="rollback('${path}', ${v.version})">Rollback</button>
+      </div>
+    `).join('') || '<p style="color:var(--text-dim)">No history</p>';
+    document.getElementById('versions-modal').classList.add('active');
+  } catch (e) { showToast('Failed to load versions', 'error'); }
+}
+
+function closeVersionsModal() {
+  document.getElementById('versions-modal').classList.remove('active');
+}
+
+async function rollback(path, version) {
+  if (!confirm(`Rollback to v${version}?`)) return;
+  try {
+    const res = await fetch(`${API}/configs/${encodeURIComponent(path)}/rollback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, user: 'web-ui' })
+    });
+    if (res.ok) { showToast('Rolled back', 'success'); closeVersionsModal(); loadConfigs(); }
+    else { showToast('Rollback failed', 'error'); }
+  } catch (e) { showToast('Network error', 'error'); }
+}
+
+// Audit log
+async function loadAudit() {
+  try {
+    const res = await fetch(`${API}/audit`);
+    const entries = await res.json();
+    document.getElementById('audit-entries').innerHTML = entries.map(e => `
+      <div class="audit-entry">
+        <span class="op ${e.operation}">${e.operation}</span>
+        <span style="font-family:monospace">${e.path}</span>
+        <span style="color:var(--text-dim)">${e.user}</span>
+        <span style="color:var(--text-dim)">${new Date(e.timestamp).toLocaleString()}</span>
+      </div>
+    `).join('') || '<p style="color:var(--text-dim)">No audit entries</p>';
+  } catch (e) { showToast('Failed to load audit log', 'error'); }
+}
+
+// Replication
+async function loadReplication() {
+  try {
+    const regionsRes = await fetch(`${API}/replication/regions`);
+    const regions = await regionsRes.json();
+    document.getElementById('replication-regions').innerHTML = Object.values(regions).map(r => `
+      <div class="version-item">
+        <span>${r.name}</span>
+        <span>${r.address}</span>
+        <span class="tag ${r.healthy ? '' : 'secret'}">${r.healthy ? 'healthy' : 'unhealthy'}</span>
+      </div>
+    `).join('');
+    
+    const eventsRes = await fetch(`${API}/replication/events`);
+    const events = await eventsRes.json();
+    document.getElementById('replication-events').innerHTML = events.map(e => `
+      <div class="audit-entry">
+        <span class="op ${e.type}">${e.type}</span>
+        <span style="font-family:monospace">${e.path}</span>
+        <span style="color:var(--text-dim)">${e.register.region}</span>
+        <span style="color:var(--text-dim)">${new Date(e.created_at).toLocaleString()}</span>
+      </div>
+    `).join('') || '<p style="color:var(--text-dim)">No replication events</p>';
+  } catch (e) { showToast('Failed to load replication data', 'error'); }
+}
+
+// WebSocket connection
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onopen = () => { setStatus(true); };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (['create', 'update', 'delete', 'rollback'].includes(msg.action)) {
+      loadConfigs();
+    }
+  };
+  ws.onclose = () => { setStatus(false); setTimeout(connectWS, 3000); };
+  ws.onerror = () => setStatus(false);
+}
+
+function setStatus(connected) {
+  document.getElementById('status-dot').style.background = connected ? 'var(--success)' : 'var(--danger)';
+  document.getElementById('status-text').textContent = connected ? 'Connected' : 'Disconnected';
+}
+
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  setTimeout(() => t.className = '', 3000);
+}
+
+// Initialize
+loadConfigs();
+connectWS();
+</script>
+</body>
+</html>
